@@ -9,7 +9,7 @@
     <a href="https://crates.io/crates/termcpy"><img alt="Crates.io" src="https://img.shields.io/crates/v/termcpy"></a>
     <img alt="Rust" src="https://img.shields.io/badge/rust-1.85%2B-orange">
     <img alt="Edition" src="https://img.shields.io/badge/edition-2024-blue">
-    <img alt="scrcpy" src="https://img.shields.io/badge/scrcpy-4.x%20%7C%205.x-3ddc84">
+    <img alt="scrcpy server" src="https://img.shields.io/badge/scrcpy--server-5.0.1%20bundled-3ddc84">
     <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
   </p>
 </div>
@@ -27,8 +27,11 @@ Prebuilt binaries for macOS, Linux, and Windows are on the [releases page](https
 Install the runtime tools. On macOS:
 
 ```bash
-brew install scrcpy ffmpeg
+brew install ffmpeg
+brew install --cask android-platform-tools
 ```
+
+You don't need scrcpy installed: termcpy bundles the scrcpy server it runs on the device.
 
 ## Quick start
 
@@ -68,9 +71,9 @@ termcpy --snapshot --render ascii --no-color --cols 120 --rows 50
 | `-m, --max-size <PX>` | Longest captured edge in pixels (default 2048, or 1280 over SSH) |
 | `--max-fps <FPS>` | Capture and display frame rate (default 30, or 15 over SSH) |
 | `--cols <N>`, `--rows <N>` | Snapshot canvas size in characters (default 120×50) |
-| `--server <PATH>` | Path to `scrcpy-server` |
-| `--server-version <VER>` | Exact server version |
-| `--adb`, `--scrcpy`, `--ffmpeg` | Executable paths (default: found on `PATH`) |
+| `--server <PATH>` | Use this `scrcpy-server` instead of the bundled one |
+| `--server-version <VER>` | Exact version of `--server` (default: from `scrcpy --version`) |
+| `--adb`, `--scrcpy`, `--ffmpeg` | Executable paths (default: found on `PATH`; `scrcpy` is only used to detect the version of `--server`) |
 
 ## Controls
 
@@ -120,15 +123,15 @@ TERMCPY_REMOTE=1 termcpy
 
 The header shows two rates: `phone` is frames decoded from the device, and `sent` is frames written to the terminal.
 
-## Server discovery
+## Android server
 
-termcpy runs `scrcpy --version` and finds the matching server beside the scrcpy executable or in common Homebrew and Linux locations. `SCRCPY_SERVER_PATH` is also supported. For a custom install:
+termcpy embeds [scrcpy-server](https://github.com/Genymobile/scrcpy) 5.0.1 and pushes it to the device for each session. To use a different server, pass it with `--server` or set `SCRCPY_SERVER_PATH`:
 
 ```bash
 termcpy --server /path/to/scrcpy-server --server-version 5.0
 ```
 
-The server version must match the server file exactly. ADB-over-network devices work when `adb devices` already lists them.
+The server version must match the server file exactly. Without `--server-version`, termcpy reads it from `scrcpy --version`. Servers 4.x and 5.x are supported. ADB-over-network devices work when `adb devices` already lists them.
 
 ## How it works
 
@@ -143,7 +146,7 @@ Each session starts its own server and ADB tunnel. Normal exit, Ctrl+C, SIGTERM,
 
 ## Requirements
 
-- `adb`, `scrcpy` **4.x or 5.x**, and `ffmpeg` on your `PATH` (tested with scrcpy 5.0)
+- `adb` and `ffmpeg` on your `PATH`
 - An Android device or emulator with USB debugging enabled and this computer authorized
 - For graphics: a Unix terminal with Kitty graphics support, such as kitty, Ghostty, or WezTerm
 - For text modes: mouse reporting and truecolour support
@@ -155,8 +158,10 @@ Each session starts its own server and ADB tunnel. Normal exit, Ctrl+C, SIGTERM,
 - **Laggy picture:** check the header rates. A low `phone` rate means the device or emulator is slow. If `sent` keeps up but the picture still lags, the terminal or the link to it is the bottleneck. Try `--max-size 800 --max-fps 10`.
 - **No authorized Android device:** check `adb devices` and approve USB debugging on the device.
 - **Multiple devices connected:** pick one with `--serial`.
-- **scrcpy server not found:** pass `--server` and `--server-version`, or set `SCRCPY_SERVER_PATH`.
+- **scrcpy server not found:** the path given with `--server` or `SCRCPY_SERVER_PATH` does not exist. Unset it to use the bundled server.
 
 ## License
 
 MIT. See `LICENSE`.
+
+The bundled `assets/scrcpy-server` is from [scrcpy](https://github.com/Genymobile/scrcpy), Copyright (C) 2018 Genymobile and 2018-2026 Romain Vimont, under the Apache License 2.0. See `assets/scrcpy-LICENSE`.

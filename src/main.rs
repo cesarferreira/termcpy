@@ -59,16 +59,16 @@ struct Cli {
     /// Snapshot canvas height in characters
     #[arg(long, default_value_t = 50, value_parser = clap::value_parser!(u16).range(1..=1000))]
     rows: u16,
-    /// Path to scrcpy-server (otherwise detected from installed scrcpy)
+    /// Path to a scrcpy-server to use instead of the bundled one
     #[arg(long)]
     server: Option<PathBuf>,
-    /// Exact server version (otherwise detected using scrcpy --version)
+    /// Exact version of --server (otherwise detected using scrcpy --version)
     #[arg(long)]
     server_version: Option<String>,
     /// adb executable
     #[arg(long, default_value = "adb")]
     adb: String,
-    /// scrcpy executable, used for version and server discovery
+    /// scrcpy executable, used only to detect the version of --server
     #[arg(long, default_value = "scrcpy")]
     scrcpy: String,
     /// FFmpeg executable

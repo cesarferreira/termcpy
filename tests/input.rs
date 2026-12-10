@@ -2,7 +2,7 @@ use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use termcpy::{
     geometry::Viewport,
     input::TouchState,
-    session::{parse_version, select_device},
+    session::{BUNDLED_SERVER, BUNDLED_SERVER_VERSION, parse_version, select_device},
 };
 fn event(kind: MouseEventKind, column: u16, row: u16) -> MouseEvent {
     MouseEvent {
@@ -85,4 +85,12 @@ fn server_version_is_parsed_and_unsupported_versions_are_rejected() {
     );
     assert!(parse_version("scrcpy 99.0").is_err());
     assert!(parse_version("scrcpy 5.0;whoami").is_err());
+}
+#[test]
+fn bundled_server_is_a_jar_with_a_supported_version() {
+    assert!(BUNDLED_SERVER.starts_with(b"PK\x03\x04"));
+    assert_eq!(
+        parse_version(&format!("scrcpy {BUNDLED_SERVER_VERSION}")).unwrap(),
+        BUNDLED_SERVER_VERSION
+    );
 }

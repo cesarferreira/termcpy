@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail, ensure};
 use std::{
     io::{self, Read, Write},
     net::{Shutdown, TcpStream},
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{Child, Command, Stdio},
     sync::{
         Arc, Mutex,
@@ -62,26 +62,8 @@ impl Session {
             "list Android devices",
         )?;
         let serial = select_device(&devices, config.serial.as_deref())?;
-        let version = if let Some(version) = config.server_version {
-            version
-        } else {
-            let output = checked(
-                Command::new(&config.scrcpy).arg("--version"),
-                "detect scrcpy version (install scrcpy or supply --server and --server-version)",
-            )?;
-            parse_version(&output)?
-        };
-        validate_version(&version)?;
-        let server_path = match config.server {
-            Some(path) => path,
-            None => find_server(&config.scrcpy)?,
-        };
-        ensure!(
-            server_path.is_file(),
-            "scrcpy server not found: {}",
-            server_path.display()
-        );
         let id = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos() as u32 & 0x7fffffff;
+        let (server_path, version, temporary) = resolve_server(&config)?;
         let remote = format!("/data/local/tmp/termcpy-{id:08x}.jar");
         let mut session = Self {
             serial,
@@ -96,14 +78,18 @@ impl Session {
             logs: Arc::new(Mutex::new(Vec::new())),
             cancelled: config.cancelled,
         };
-        checked(
+        let pushed = checked(
             session
                 .adb()
                 .arg("push")
-                .arg(server_path)
+                .arg(&server_path)
                 .arg(&session.remote),
             "push scrcpy server",
-        )?;
+        );
+        if temporary {
+            let _ = std::fs::remove_file(&server_path);
+        }
+        pushed?;
         let socket = format!("localabstract:scrcpy_{id:08x}");
         let port = checked(
             session.adb().args(["forward", "tcp:0", &socket]),
@@ -348,36 +334,44 @@ fn validate_version(version: &str) -> Result<()> {
     Ok(())
 }
 
-fn find_server(scrcpy: &str) -> Result<PathBuf> {
-    if let Some(path) = std::env::var_os("SCRCPY_SERVER_PATH") {
-        return Ok(path.into());
-    }
-    let binary = if Path::new(scrcpy).components().count() > 1 {
-        Some(PathBuf::from(scrcpy))
-    } else {
-        std::env::var_os("PATH").and_then(|paths| {
-            std::env::split_paths(&paths)
-                .map(|path| path.join(scrcpy))
-                .find(|path| path.is_file())
-        })
+/// scrcpy-server shipped inside termcpy, so a scrcpy install is optional.
+pub const BUNDLED_SERVER: &[u8] = include_bytes!("../assets/scrcpy-server");
+/// Version of [`BUNDLED_SERVER`]; the server refuses any other version string.
+pub const BUNDLED_SERVER_VERSION: &str = "5.0.1";
+
+/// Returns the server file to push, its version, and whether the file is a temporary copy.
+fn resolve_server(config: &Config) -> Result<(PathBuf, String, bool)> {
+    let external = config
+        .server
+        .clone()
+        .or_else(|| std::env::var_os("SCRCPY_SERVER_PATH").map(PathBuf::from));
+    let Some(path) = external else {
+        ensure!(
+            config.server_version.is_none(),
+            "--server-version needs --server or SCRCPY_SERVER_PATH; the bundled server is {BUNDLED_SERVER_VERSION}"
+        );
+        let path = std::env::temp_dir().join(format!(
+            "termcpy-server-{BUNDLED_SERVER_VERSION}-{}.jar",
+            std::process::id()
+        ));
+        std::fs::write(&path, BUNDLED_SERVER)
+            .with_context(|| format!("write bundled scrcpy server to {}", path.display()))?;
+        return Ok((path, BUNDLED_SERVER_VERSION.to_owned(), true));
     };
-    let mut candidates = vec![];
-    if let Some(binary) = binary {
-        let binary = binary.canonicalize().unwrap_or(binary);
-        if let Some(parent) = binary.parent() {
-            candidates.push(parent.join("scrcpy-server"));
-            candidates.push(parent.join("../share/scrcpy/scrcpy-server"));
-        }
-    }
-    candidates.extend(
-        [
-            "/opt/homebrew/share/scrcpy/scrcpy-server",
-            "/usr/local/share/scrcpy/scrcpy-server",
-            "/usr/share/scrcpy/scrcpy-server",
-        ]
-        .map(PathBuf::from),
+    ensure!(
+        path.is_file(),
+        "scrcpy server not found: {}",
+        path.display()
     );
-    candidates.into_iter().find(|path| path.is_file()).context("Could not locate scrcpy-server. Supply --server PATH (and --server-version if scrcpy is not installed).")
+    let version = match &config.server_version {
+        Some(version) => version.clone(),
+        None => parse_version(&checked(
+            Command::new(&config.scrcpy).arg("--version"),
+            "detect scrcpy version (supply --server-version)",
+        )?)?,
+    };
+    validate_version(&version)?;
+    Ok((path, version, false))
 }
 
 pub fn decoder_command(ffmpeg: &str) -> Command {
