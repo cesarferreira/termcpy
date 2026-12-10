@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0] - 2026-12-10
+
+### 🚀 Features
+
+- Bundle scrcpy-server so scrcpy is no longer required
+- Add --fast for a lighter stream on remote terminals
 ## [0.1.1] - 2026-11-24
 
 ### 📚 Documentation
