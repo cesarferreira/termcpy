@@ -22,7 +22,7 @@ From [crates.io](https://crates.io/crates/termcpy):
 cargo install termcpy --locked
 ```
 
-Prebuilt binaries for macOS, Linux, and Windows are on the [releases page](https://github.com/cesarferreira/termcpy/releases).
+Prebuilt binaries for Apple Silicon macOS and Linux (x86_64 and arm64) are on the [releases page](https://github.com/cesarferreira/termcpy/releases).
 
 Install the runtime tools. On macOS:
 
