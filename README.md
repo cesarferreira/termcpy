@@ -48,6 +48,9 @@ termcpy --render blocks
 termcpy --render ascii --no-color
 termcpy --max-size 640 --max-fps 15
 
+# Lighter stream for a remote terminal
+termcpy --fast
+
 # Try the renderer without a phone
 termcpy --demo
 
@@ -68,8 +71,9 @@ termcpy --snapshot --render ascii --no-color --cols 120 --rows 50
 | `--invert` | Reverse the brightness mapping |
 | `--ramp <CHARS>` | ASCII characters from dark to bright (default `" .:-=+*#%@"`) |
 | `--char-aspect <RATIO>` | Character width divided by height (default `0.5`) |
-| `-m, --max-size <PX>` | Longest captured edge in pixels (default 2048, or 1280 over SSH) |
-| `--max-fps <FPS>` | Capture and display frame rate (default 30, or 15 over SSH) |
+| `-m, --max-size <PX>` | Longest captured edge in pixels (default 2048, or 1280 with `--fast` or over SSH) |
+| `--max-fps <FPS>` | Capture and display frame rate (default 30, or 15 with `--fast` or over SSH) |
+| `--fast` | Use the lighter remote profile: 1280 pixels at 15 FPS |
 | `--cols <N>`, `--rows <N>` | Snapshot canvas size in characters (default 120×50) |
 | `--server <PATH>` | Use this `scrcpy-server` instead of the bundled one |
 | `--server-version <VER>` | Exact version of `--server` (default: from `scrcpy --version`) |
@@ -115,10 +119,12 @@ ASCII and block modes cannot keep small UI text readable; graphics shows the act
 
 Every frame crosses the network. When `SSH_CONNECTION` or `SSH_TTY` is set, the defaults change to a 1280-pixel capture at 15 FPS. Locally they are 2048 pixels at 30 FPS. `--max-size` and `--max-fps` override either profile.
 
-Force the choice where SSH is hidden, for example inside a multiplexer:
+Where SSH is hidden, for example in Rex or another multiplexer whose client runs on a different machine, ask for the lighter profile:
 
 ```bash
-TERMCPY_REMOTE=1 termcpy
+termcpy --fast
+# or set it once in that machine's shell profile
+export TERMCPY_REMOTE=1
 ```
 
 The header shows two rates: `phone` is frames decoded from the device, and `sent` is frames written to the terminal.
@@ -155,7 +161,7 @@ Each session starts its own server and ADB tunnel. Normal exit, Ctrl+C, SIGTERM,
 ## Troubleshooting
 
 - **Blocks instead of graphics:** the terminal did not confirm Kitty graphics support. Multiplexers such as tmux need graphics passthrough. Run `termcpy --render graphics` to see the probe error.
-- **Laggy picture:** check the header rates. A low `phone` rate means the device or emulator is slow. If `sent` keeps up but the picture still lags, the terminal or the link to it is the bottleneck. Try `--max-size 800 --max-fps 10`.
+- **Laggy picture:** check the header rates. A low `phone` rate means the device or emulator is slow. If `sent` keeps up but the picture still lags, the terminal or the link to it is the bottleneck. Try `--fast`, or go lower with `--max-size 800 --max-fps 10`.
 - **No authorized Android device:** check `adb devices` and approve USB debugging on the device.
 - **Multiple devices connected:** pick one with `--serial`.
 - **scrcpy server not found:** the path given with `--server` or `SCRCPY_SERVER_PATH` does not exist. Unset it to use the bundled server.

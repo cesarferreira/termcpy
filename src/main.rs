@@ -47,12 +47,15 @@ struct Cli {
     /// Terminal character width divided by height
     #[arg(long, default_value_t = 0.5)]
     char_aspect: f32,
-    /// Limit captured screen's longest edge in pixels [default: 2048, or 1280 over SSH]
+    /// Limit captured screen's longest edge in pixels [default: 2048, or 1280 with --fast or over SSH]
     #[arg(short = 'm', long, value_parser = clap::value_parser!(u16).range(64..=4096))]
     max_size: Option<u16>,
-    /// Maximum capture and display frame rate [default: 30, or 15 over SSH]
+    /// Maximum capture and display frame rate [default: 30, or 15 with --fast or over SSH]
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..=120))]
     max_fps: Option<u16>,
+    /// Use the lighter remote profile (1280 px, 15 FPS), for slow or remote terminals
+    #[arg(long)]
+    fast: bool,
     /// Snapshot canvas width in characters
     #[arg(long, default_value_t = 120, value_parser = clap::value_parser!(u16).range(1..=1000))]
     cols: u16,
@@ -127,7 +130,7 @@ fn main() -> Result<()> {
         !cancelled.load(std::sync::atomic::Ordering::Relaxed),
         "Connection cancelled"
     );
-    let remote = is_remote();
+    let remote = cli.fast || is_remote();
     let max_size = cli.max_size.unwrap_or(if remote { 1280 } else { 2048 });
     let max_fps = cli.max_fps.unwrap_or(if remote { 15 } else { 30 });
     let session = if cli.demo {
